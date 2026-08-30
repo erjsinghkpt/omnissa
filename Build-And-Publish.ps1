@@ -88,6 +88,17 @@ $scriptPath = Split-Path -Path $script:MyInvocation.MyCommand.Path -Parent
 $slnPath = Join-Path $scriptPath "RedisConnector.slnx"
 $Version = Get-AutoVersion -ExplicitVersion $Version
 
+$versionInfoPath = Join-Path $scriptPath "VersionInfo.cs"
+$versionInfoContent = @"
+using System.Reflection;
+
+[assembly: AssemblyVersion("$Version")]
+[assembly: AssemblyFileVersion("$Version")]
+[assembly: AssemblyInformationalVersion("$Version")]
+"@
+Set-Content -Path $versionInfoPath -Value $versionInfoContent -Encoding UTF8
+Write-Status "Generated version metadata: $Version" "Success"
+
 Write-Host @"
 ╔════════════════════════════════════════════════════════════════╗
 ║      EUC Agent - Build and Publish Script                      ║

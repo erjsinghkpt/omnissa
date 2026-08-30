@@ -71,7 +71,9 @@ public class PipeServer : IDisposable
     }
 
     /// <summary>
-    /// Main loop that listens for client connections and processes requests
+    /// Main loop that listens for client connections and processes requests.
+    /// Each client gets its own pipe instance so the active connection is not replaced
+    /// before the response is fully written.
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -79,26 +81,25 @@ public class PipeServer : IDisposable
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                // Use the pipe created in InitializeAsync
-                if (_pipeServer == null)
-                {
-                    _logger.LogError("Pipe server was not initialized");
-                    break;
-                }
+                NamedPipeServerStream? pipe = null;
 
                 try
                 {
-                    _logger.LogInformation("Waiting for client connection on pipe");
-                    
-                    // Wait for a client to connect to this pipe
-                    await _pipeServer.WaitForConnectionAsync(cancellationToken);
-                    _logger.LogInformation("Client connected to Named Pipe");
+                    var pipeSecurity = new PipeSecurity();
 
-                    // Get the connected pipe before creating new one
-                    var connectedPipe = _pipeServer;
+                    var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+                    pipeSecurity.AddAccessRule(new PipeAccessRule(
+                        systemSid,
+                        PipeAccessRights.FullControl,
+                        AccessControlType.Allow));
 
-                    // Create a new pipe server instance for the next client
-                    _pipeServer = new NamedPipeServerStream(
+                    var authenticatedUsersSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
+                    pipeSecurity.AddAccessRule(new PipeAccessRule(
+                        authenticatedUsersSid,
+                        PipeAccessRights.ReadWrite,
+                        AccessControlType.Allow));
+
+                    pipe = new NamedPipeServerStream(
                         IpcConstants.PipeName,
                         PipeDirection.InOut,
                         NamedPipeServerStream.MaxAllowedServerInstances,
@@ -107,25 +108,13 @@ public class PipeServer : IDisposable
                         1024,
                         1024);
 
-                    // Apply security settings to the new pipe
-                    var pipeSecurity = new PipeSecurity();
-                    var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-                    pipeSecurity.AddAccessRule(new PipeAccessRule(
-                        systemSid,
-                        PipeAccessRights.FullControl,
-                        AccessControlType.Allow));
-                    
-                    var authenticatedUsersSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
-                    pipeSecurity.AddAccessRule(new PipeAccessRule(
-                        authenticatedUsersSid,
-                        PipeAccessRights.ReadWrite,
-                        AccessControlType.Allow));
-                    
-                    _pipeServer.SetAccessControl(pipeSecurity);
-                    _logger.LogInformation("New pipe created with security ACLs for next client");
+                    pipe.SetAccessControl(pipeSecurity);
 
-                    // Handle the connected client
-                    await HandleClientAsync(connectedPipe, cancellationToken);
+                    _logger.LogInformation("Waiting for client connection on pipe");
+                    await pipe.WaitForConnectionAsync(cancellationToken);
+                    _logger.LogInformation("Client connected to Named Pipe");
+
+                    await HandleClientAsync(pipe, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -135,6 +124,14 @@ public class PipeServer : IDisposable
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Error accepting client connection");
+                }
+                finally
+                {
+                    try
+                    {
+                        pipe?.Dispose();
+                    }
+                    catch { }
                 }
             }
         }
