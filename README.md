@@ -90,6 +90,31 @@ Returns service health and operational information:
 - **Error Recovery**: Detailed error reporting with actionable messages
 - **Event Logging**: All significant events logged to Windows Event Log
 
+## EUC Learning and Future Roadmap
+
+This project is also a practical learning path into End-User Computing. It demonstrates the endpoint side of a larger EUC system: a privileged Windows agent, a user-session client, secure local IPC, identity-aware authorization, inventory collection, health reporting, and operational logging.
+
+The recommended progression is:
+
+1. EUC, UEM, MDM, MAM, VDI, and DaaS fundamentals
+2. Windows services, Session 0, named pipes, ACLs, and endpoint inventory
+3. Identity, SSO, MFA, conditional access, and Zero Trust authorization
+4. Agent check-ins, desired versus actual state, retries, acknowledgements, and idempotency
+5. Cloud control planes, queues, workers, telemetry, and fleet observability
+6. Workspace ONE UEM, Horizon, Unified Access Gateway, and application delivery
+
+The future roadmap for this repository includes protocol versioning, command audit records, heartbeat reporting, policy synchronization, offline-device handling, durable queues, secure cloud connectivity, compliance evaluation, signed updates, and staged rollout.
+
+See [docs/EUC-LEARNING-ROADMAP.md](docs/EUC-LEARNING-ROADMAP.md) for the full learning path, project exercises, architecture mapping, and near-, medium-, and long-term engineering roadmap.
+
+For a role-specific plan based on the Omnissa Staff/Engineering job description, see [docs/30-90-180-DAY-ROLE-ROADMAP.md](docs/30-90-180-DAY-ROLE-ROADMAP.md). It covers expected outcomes for the first 30 days, 3 months, and 6 months across product learning, C#/.NET delivery, distributed systems, scale, security, observability, and technical leadership.
+
+For the core 80 percent of the role's technical and leadership knowledge, see [docs/STAFF-ENGINEER-80-PERCENT-LEARNING-GUIDE.md](docs/STAFF-ENGINEER-80-PERCENT-LEARNING-GUIDE.md). It includes C#/.NET, event-driven systems, data platforms, debugging, security, cloud architecture, testing, Staff Engineer behaviors, projects, and interview preparation.
+
+The topic-by-topic study files are available in the [docs](docs) folder, from [C# and modern .NET](docs/01-csharp-modern-dotnet.md) through [interview preparation](docs/15-interview-preparation-checklist.md).
+
+The expanded ten-page 101 lessons are indexed in [docs/101/README.md](docs/101/README.md).
+
 ## Requirements
 
 ### System Requirements
