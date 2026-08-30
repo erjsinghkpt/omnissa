@@ -36,6 +36,42 @@ function Test-DotNet {
     }
 }
 
+function Stop-ServiceForPublish {
+    $serviceName = "MyAgentService"
+    $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+
+    if (-not $service -or $service.Status -ne "Running") {
+        return $false
+    }
+
+    Write-Status "Stopping $serviceName temporarily so published files can be replaced..." "Warning"
+    try {
+        Stop-Service -Name $serviceName -Force -ErrorAction Stop
+        $service.WaitForStatus("Stopped", [TimeSpan]::FromSeconds(30))
+        return $true
+    }
+    catch {
+        Write-Status "Could not stop $serviceName. Run this script from an elevated PowerShell session: $($_.Exception.Message)" "Error"
+        exit 1
+    }
+}
+
+function Start-ServiceAfterPublish {
+    param([bool]$WasRunning)
+
+    if (-not $WasRunning) {
+        return
+    }
+
+    Write-Status "Starting $ServiceName after publishing..." "Info"
+    try {
+        Start-Service -Name $ServiceName -ErrorAction Stop
+    }
+    catch {
+        Write-Status "Published successfully, but could not restart ${ServiceName}: $($_.Exception.Message)" "Warning"
+    }
+}
+
 function Get-AutoVersion {
     param(
         [string]$ExplicitVersion = ""
@@ -85,6 +121,7 @@ function Get-AutoVersion {
 
 # Main build process
 $scriptPath = Split-Path -Path $script:MyInvocation.MyCommand.Path -Parent
+$ServiceName = "MyAgentService"
 $slnPath = Join-Path $scriptPath "RedisConnector.slnx"
 $Version = Get-AutoVersion -ExplicitVersion $Version
 
@@ -151,24 +188,28 @@ try {
 
 # Publish Service
 Write-Status "Publishing MyAgentService..." "Info"
+$serviceWasRunning = Stop-ServiceForPublish
 try {
     $servicePubPath = Join-Path $OutputPath "Service"
 
-    dotnet publish (Join-Path $scriptPath "RedisConnector\RedisConnector.csproj") `
+    $publishOutput = dotnet publish (Join-Path $scriptPath "RedisConnector\RedisConnector.csproj") `
         -c $Configuration `
         -p:Version=$Version `
         -o $servicePubPath `
         --self-contained=false `
-        --nologo 2>&1 | Out-Null
+        --nologo 2>&1
     
     if ($LASTEXITCODE -eq 0) {
         Write-Status "MyAgentService published to: $servicePubPath" "Success"
     } else {
         Write-Status "Failed to publish MyAgentService" "Error"
+        Write-Host ($publishOutput | Out-String)
+        Start-ServiceAfterPublish -WasRunning $serviceWasRunning
         exit 1
     }
 } catch {
     Write-Status "Publish error: $_" "Error"
+    Start-ServiceAfterPublish -WasRunning $serviceWasRunning
     exit 1
 }
 
@@ -177,23 +218,28 @@ Write-Status "Publishing MyAgentUI..." "Info"
 try {
     $uiPubPath = Join-Path $OutputPath "UI"
     
-    dotnet publish (Join-Path $scriptPath "MyAgentUI\MyAgentUI.csproj") `
+    $publishOutput = dotnet publish (Join-Path $scriptPath "MyAgentUI\MyAgentUI.csproj") `
         -c $Configuration `
         -p:Version=$Version `
         -o $uiPubPath `
         --self-contained=false `
-        --nologo 2>&1 | Out-Null
+        --nologo 2>&1
     
     if ($LASTEXITCODE -eq 0) {
         Write-Status "MyAgentUI published to: $uiPubPath" "Success"
     } else {
         Write-Status "Failed to publish MyAgentUI" "Error"
+        Write-Host ($publishOutput | Out-String)
+        Start-ServiceAfterPublish -WasRunning $serviceWasRunning
         exit 1
     }
 } catch {
     Write-Status "Publish error: $_" "Error"
+    Start-ServiceAfterPublish -WasRunning $serviceWasRunning
     exit 1
 }
+
+Start-ServiceAfterPublish -WasRunning $serviceWasRunning
 
 # Create deployment package info
 Write-Status "Creating deployment configuration..." "Info"

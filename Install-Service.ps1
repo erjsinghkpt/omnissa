@@ -84,6 +84,12 @@ Service Details:
 # Install the service
 function Install-Service {
     Write-Status "Starting EUC Agent Service installation..." "Info"
+
+    # Ensure the event source exists so service logs are written to the expected source name.
+    if (-not [System.Diagnostics.EventLog]::SourceExists("EucAgent")) {
+        Write-Status "Registering Windows Event Log source 'EucAgent'..." "Info"
+        $null = New-EventLog -LogName Application -Source "EucAgent" -ErrorAction Stop
+    }
     
     # Check if service already exists
     $existingService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -254,6 +260,30 @@ function Get-ServiceStatus {
     Write-Host "Display Name: $($service.DisplayName)"
     Write-Host "Status: $($service.Status)" -ForegroundColor $(if ($service.Status -eq "Running") { "Green" } else { "Yellow" })
     Write-Host "Startup Type: $($service.StartType)"
+
+    try {
+        $svcInfo = Get-CimInstance Win32_Service -Filter "Name = '$ServiceName'" -ErrorAction Stop
+        if ($svcInfo) {
+            Write-Host "Process ID: $($svcInfo.ProcessId)"
+            Write-Host "Start Mode: $($svcInfo.StartMode)"
+            Write-Host "Start Name: $($svcInfo.StartName)"
+            Write-Host "Path Name: $($svcInfo.PathName)"
+            Write-Host "State: $($svcInfo.State)"
+        }
+    } catch {
+        Write-Status "Could not query Win32_Service details: $($_.Exception.Message)" "Warning"
+    }
+
+    try {
+        $process = Get-Process -Name $ServiceName -ErrorAction SilentlyContinue
+        if ($process) {
+            Write-Host "Process Handle: $($process.Id)"
+            Write-Host "Process Start Time: $($process.StartTime)"
+            Write-Host "Process CPU Time: $($process.TotalProcessorTime)"
+        } else {
+            Write-Host "Process: not running"
+        }
+    } catch { }
     
     # Try to get additional info from registry
     try {
@@ -265,6 +295,21 @@ function Get-ServiceStatus {
             Write-Host "Object Name: $($regProps.ObjectName)"
         }
     } catch { }
+
+    # Show the most recent application logs for the service source
+    try {
+        $logs = Get-EventLog -LogName Application -Newest 20 -ErrorAction SilentlyContinue | Where-Object { $_.Source -in @("EucAgent", "MyAgentService") }
+        if ($logs) {
+            Write-Host "`nRecent EuC Agent / Service Event Log entries:`n" -ForegroundColor Cyan
+            foreach ($logEntry in $logs) {
+                Write-Host "[$($logEntry.TimeGenerated)] [$($logEntry.EntryType)] $($logEntry.Message.Trim())"
+            }
+        } else {
+            Write-Host "No recent 'EucAgent' or 'MyAgentService' event log entries found."
+        }
+    } catch {
+        Write-Status "Unable to read Application event log for EuC Agent" "Warning"
+    }
     
     Write-Host ""
 }

@@ -15,7 +15,6 @@ namespace MyAgentService;
 public class PipeServer : IDisposable
 {
     private readonly ILogger _logger;
-    private NamedPipeServerStream? _pipeServer;
     private bool _disposed;
 
     public PipeServer(ILogger logger)
@@ -24,31 +23,59 @@ public class PipeServer : IDisposable
     }
 
     /// <summary>
-    /// Initialize the Named Pipe server with security ACLs
+    /// Initialize the Named Pipe server.
+    /// We intentionally do not fail startup if ACL assignment is unavailable because the
+    /// service must remain alive even when a pipe security descriptor cannot be applied.
     /// </summary>
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
         try
         {
-            // Create pipe with appropriate security settings
+            _logger.LogInformation("Named Pipe server initialized");
+            await Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to initialize Named Pipe server");
+            throw;
+        }
+    }
+
+    private NamedPipeServerStream CreatePipeServer()
+    {
+        try
+        {
             var pipeSecurity = new PipeSecurity();
 
-            // Add SYSTEM (running service) - full control
             var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
             pipeSecurity.AddAccessRule(new PipeAccessRule(
                 systemSid,
                 PipeAccessRights.FullControl,
                 AccessControlType.Allow));
 
-            // Add Authenticated Users - read/write for IPC
             var authenticatedUsersSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
             pipeSecurity.AddAccessRule(new PipeAccessRule(
                 authenticatedUsersSid,
                 PipeAccessRights.ReadWrite,
                 AccessControlType.Allow));
 
-            // Create the server stream
-            _pipeServer = new NamedPipeServerStream(
+            var pipe = NamedPipeServerStreamAcl.Create(
+                IpcConstants.PipeName,
+                PipeDirection.InOut,
+                NamedPipeServerStream.MaxAllowedServerInstances,
+                PipeTransmissionMode.Message,
+                PipeOptions.Asynchronous,
+                1024,
+                1024,
+                pipeSecurity,
+                HandleInheritability.None);
+            _logger.LogInformation("Named Pipe ACL applied successfully");
+            return pipe;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not apply Named Pipe ACLs; continuing without explicit security assignment");
+            return new NamedPipeServerStream(
                 IpcConstants.PipeName,
                 PipeDirection.InOut,
                 NamedPipeServerStream.MaxAllowedServerInstances,
@@ -56,17 +83,6 @@ public class PipeServer : IDisposable
                 PipeOptions.Asynchronous,
                 1024,
                 1024);
-
-            // Apply the security settings
-            _pipeServer.SetAccessControl(pipeSecurity);
-
-            _logger.LogInformation("Named Pipe server initialized with security ACLs");
-            await Task.CompletedTask;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to initialize Named Pipe server");
-            throw;
         }
     }
 
@@ -85,30 +101,7 @@ public class PipeServer : IDisposable
 
                 try
                 {
-                    var pipeSecurity = new PipeSecurity();
-
-                    var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-                    pipeSecurity.AddAccessRule(new PipeAccessRule(
-                        systemSid,
-                        PipeAccessRights.FullControl,
-                        AccessControlType.Allow));
-
-                    var authenticatedUsersSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
-                    pipeSecurity.AddAccessRule(new PipeAccessRule(
-                        authenticatedUsersSid,
-                        PipeAccessRights.ReadWrite,
-                        AccessControlType.Allow));
-
-                    pipe = new NamedPipeServerStream(
-                        IpcConstants.PipeName,
-                        PipeDirection.InOut,
-                        NamedPipeServerStream.MaxAllowedServerInstances,
-                        PipeTransmissionMode.Message,
-                        PipeOptions.Asynchronous,
-                        1024,
-                        1024);
-
-                    pipe.SetAccessControl(pipeSecurity);
+                    pipe = CreatePipeServer();
 
                     _logger.LogInformation("Waiting for client connection on pipe");
                     await pipe.WaitForConnectionAsync(cancellationToken);
@@ -127,11 +120,7 @@ public class PipeServer : IDisposable
                 }
                 finally
                 {
-                    try
-                    {
-                        pipe?.Dispose();
-                    }
-                    catch { }
+                    pipe?.Dispose();
                 }
             }
         }
@@ -148,10 +137,6 @@ public class PipeServer : IDisposable
     {
         try
         {
-            // Get client identity for authorization
-            var clientIdentity = pipeStream.GetImpersonationUserName();
-            _logger.LogInformation("[HandleClient] Client connected: {ClientIdentity}", clientIdentity);
-
             // Read request from client
             _logger.LogInformation("[HandleClient] Reading request from client");
             var requestJson = await ReadMessageAsync(pipeStream, cancellationToken);
@@ -163,6 +148,10 @@ public class PipeServer : IDisposable
             }
 
             _logger.LogInformation("[HandleClient] Received request JSON: {RequestJson}", requestJson);
+
+            // The pipe must contain client data before Windows permits impersonation.
+            var clientIdentity = pipeStream.GetImpersonationUserName();
+            _logger.LogInformation("[HandleClient] Client connected: {ClientIdentity}", clientIdentity);
 
             // Deserialize request
             var request = IpcSerializer.DeserializeRequest(requestJson);
@@ -380,15 +369,6 @@ public class PipeServer : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-
-        try
-        {
-            _pipeServer?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error disposing pipe server");
-        }
 
         _disposed = true;
         GC.SuppressFinalize(this);
