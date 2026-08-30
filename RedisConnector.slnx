@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="SharedContracts/SharedContracts.csproj" />
+  <Project Path="RedisConnector/RedisConnector.csproj" />
+  <Project Path="MyAgentUI/MyAgentUI.csproj" />
+</Solution>
