@@ -90,7 +90,11 @@ function Install-Service {
     if ($existingService) {
         Write-Status "Service '$ServiceName' already exists. Removing old version..." "Warning"
         Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue
-        Remove-Service -Name $ServiceName
+        $null = & sc.exe delete $ServiceName
+        if ($LASTEXITCODE -ne 0) {
+            Write-Status "Failed to remove stale service registration (exit code: $LASTEXITCODE)" "Error"
+            exit 1
+        }
         Start-Sleep -Seconds 2
     }
     

@@ -1,9 +1,10 @@
 ﻿{
-    "BuildDate":  "2026-08-30 09:33:34",
+    "Version":  "1.0.0.1",
     "Configuration":  "Release",
-    "ServiceExecutable":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\Service\\MyAgentService.exe",
-    "UIExecutable":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\UI\\MyAgentUI.exe",
-    "UIPath":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\UI",
     "DotNetRequirement":  "10.0 or later",
-    "ServicePath":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\Service"
+    "BuildDate":  "2026-08-30 09:52:13",
+    "UIPath":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\UI",
+    "UIExecutable":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\UI\\MyAgentUI.exe",
+    "ServicePath":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\Service",
+    "ServiceExecutable":  "C:\\Users\\jsingh\\Documents\\RedisConnector\\publish\\Service\\MyAgentService.exe"
 }

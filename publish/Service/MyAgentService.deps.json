@@ -6,11 +6,11 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v10.0": {
-      "MyAgentService/1.0.0": {
+      "MyAgentService/1.0.0.1": {
         "dependencies": {
           "Microsoft.Extensions.Hosting.WindowsServices": "10.0.0",
           "Microsoft.Extensions.Logging.EventLog": "10.0.0",
-          "SharedContracts": "1.0.0"
+          "SharedContracts": "1.0.0.1"
         },
         "runtime": {
           "MyAgentService.dll": {}
@@ -430,18 +430,18 @@
           }
         }
       },
-      "SharedContracts/1.0.0": {
+      "SharedContracts/1.0.0.1": {
         "runtime": {
           "SharedContracts.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
+            "assemblyVersion": "1.0.0.1",
+            "fileVersion": "1.0.0.1"
           }
         }
       }
     }
   },
   "libraries": {
-    "MyAgentService/1.0.0": {
+    "MyAgentService/1.0.0.1": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
@@ -656,7 +656,7 @@
       "path": "system.serviceprocess.servicecontroller/10.0.0",
       "hashPath": "system.serviceprocess.servicecontroller.10.0.0.nupkg.sha512"
     },
-    "SharedContracts/1.0.0": {
+    "SharedContracts/1.0.0.1": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

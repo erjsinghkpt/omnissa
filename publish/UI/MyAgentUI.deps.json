@@ -6,31 +6,31 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v10.0": {
-      "MyAgentUI/1.0.0": {
+      "MyAgentUI/1.0.0.1": {
         "dependencies": {
-          "SharedContracts": "1.0.0"
+          "SharedContracts": "1.0.0.1"
         },
         "runtime": {
           "MyAgentUI.dll": {}
         }
       },
-      "SharedContracts/1.0.0": {
+      "SharedContracts/1.0.0.1": {
         "runtime": {
           "SharedContracts.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
+            "assemblyVersion": "1.0.0.1",
+            "fileVersion": "1.0.0.1"
           }
         }
       }
     }
   },
   "libraries": {
-    "MyAgentUI/1.0.0": {
+    "MyAgentUI/1.0.0.1": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
     },
-    "SharedContracts/1.0.0": {
+    "SharedContracts/1.0.0.1": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

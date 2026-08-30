@@ -4,6 +4,8 @@
 param(
     [ValidateSet("Release", "Debug")]
     [string]$Configuration = "Release",
+
+    [string]$Version = "",
     
     [string]$OutputPath = (Join-Path (Split-Path -Path $script:MyInvocation.MyCommand.Path -Parent) "publish")
 )
@@ -34,15 +36,64 @@ function Test-DotNet {
     }
 }
 
+function Get-AutoVersion {
+    param(
+        [string]$ExplicitVersion = ""
+    )
+
+    $scriptPath = Split-Path -Path $script:MyInvocation.MyCommand.Path -Parent
+    $versionFile = Join-Path $scriptPath "build-version.json"
+
+    if (-not (Test-Path $versionFile)) {
+        $initialState = [ordered]@{
+            Major = 1
+            Minor = 0
+            Patch = 0
+            Build = 0
+        }
+
+        $initialState | ConvertTo-Json | Out-File -FilePath $versionFile -Encoding UTF8
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitVersion)) {
+        return $ExplicitVersion
+    }
+
+    try {
+        $state = Get-Content -Path $versionFile -Raw | ConvertFrom-Json
+    }
+    catch {
+        Write-Status "Could not read build-version.json. Resetting build counter." "Warning"
+        $state = [pscustomobject]@{
+            Major = 1
+            Minor = 0
+            Patch = 0
+            Build = 0
+        }
+    }
+
+    $newBuild = [int]$state.Build + 1
+    $state.Major = [int]$state.Major
+    $state.Minor = [int]$state.Minor
+    $state.Patch = [int]$state.Patch
+    $state.Build = $newBuild
+
+    $state | ConvertTo-Json | Out-File -FilePath $versionFile -Encoding UTF8
+
+    return "$($state.Major).$($state.Minor).$($state.Patch).$($state.Build)"
+}
+
 # Main build process
 $scriptPath = Split-Path -Path $script:MyInvocation.MyCommand.Path -Parent
 $slnPath = Join-Path $scriptPath "RedisConnector.slnx"
+$Version = Get-AutoVersion -ExplicitVersion $Version
 
 Write-Host @"
 ╔════════════════════════════════════════════════════════════════╗
 ║      EUC Agent - Build and Publish Script                      ║
 ║                                                                ║
 ║  Configuration: $Configuration`
+║  Version:       $Version`
 ║  Output Path:   $OutputPath`
 ╚════════════════════════════════════════════════════════════════╝
 "@
@@ -91,9 +142,10 @@ try {
 Write-Status "Publishing MyAgentService..." "Info"
 try {
     $servicePubPath = Join-Path $OutputPath "Service"
-    
+
     dotnet publish (Join-Path $scriptPath "RedisConnector\RedisConnector.csproj") `
         -c $Configuration `
+        -p:Version=$Version `
         -o $servicePubPath `
         --self-contained=false `
         --nologo 2>&1 | Out-Null
@@ -116,6 +168,7 @@ try {
     
     dotnet publish (Join-Path $scriptPath "MyAgentUI\MyAgentUI.csproj") `
         -c $Configuration `
+        -p:Version=$Version `
         -o $uiPubPath `
         --self-contained=false `
         --nologo 2>&1 | Out-Null
@@ -135,6 +188,7 @@ try {
 Write-Status "Creating deployment configuration..." "Info"
 try {
     $deploymentInfo = @{
+        Version = $Version
         BuildDate = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
         Configuration = $Configuration
         ServicePath = Join-Path $OutputPath "Service"
@@ -155,6 +209,7 @@ Write-Host "`n" + ("=" * 64)
 Write-Host "BUILD SUMMARY" -ForegroundColor Green
 Write-Host ("=" * 64)
 Write-Host "Configuration:    $Configuration"
+Write-Host "Version:          $Version"
 Write-Host "Output Path:      $OutputPath"
 Write-Host "Service Binary:   $(Join-Path $OutputPath "Service\MyAgentService.exe")"
 Write-Host "UI Binary:        $(Join-Path $OutputPath "UI\MyAgentUI.exe")"
