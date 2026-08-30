@@ -115,6 +115,8 @@ The topic-by-topic study files are available in the [docs](docs) folder, from [C
 
 The expanded ten-page 101 lessons are indexed in [docs/101/README.md](docs/101/README.md).
 
+For the recommended books, official documentation, and technical blogs, see [docs/READING-LIST-BOOKS-AND-BLOGS.md](docs/READING-LIST-BOOKS-AND-BLOGS.md).
+
 ## Requirements
 
 ### System Requirements
